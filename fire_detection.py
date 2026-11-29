@@ -45,18 +45,15 @@ def alarm():
 # ==========================================
 
 def extinguish(left, right):
-    """Activate the fan."""
+    """Activate the fan at maximum power."""
 
     try:
-        # Activate fan
-        fan_motor.run(FAN_SPEED)
+        fan_motor.dc(FAN_POWER)
         print("Fan ON")
 
-        # Run fan for five seconds
         wait(FAN_DURATION)
 
     finally:
-        # Ensure fan stops even if an error occurs
         fan_motor.stop()
         print("Fan OFF")
 
