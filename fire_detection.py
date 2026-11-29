@@ -11,8 +11,9 @@ brick = EV3Brick()
 color_sensor = ColorSensor(Port.S3)
 fan_motor = Motor(Port.A)
 
-FAN_SPEED = 1000
+FAN_SPEED = 5000
 FAN_DURATION = 5000
+FLAME_THRESHOLD = 10
 
 
 # ==========================================
@@ -22,9 +23,9 @@ FAN_DURATION = 5000
 def detect_fire():
     """Return True if the color sensor detects red."""
 
-    detected_color = color_sensor.color()
+    detect_light = color_sensor.ambient()
 
-    return detected_color == Color.RED
+    return detect_light >= FLAME_THRESHOLD
 
 
 # ==========================================
