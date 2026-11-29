@@ -57,12 +57,12 @@ def main():
 
                 break
 
-            # Priority 2: Wall following
+            # # Priority 2: Wall following
             elif wall.detect_wall():
 
                 brick.screen.print("Following wall")
 
-                wall.follow_wall(left, right)
+                #wall.follow_wall(left, right)
 
                 brick.screen.print("Wall step done")
 
@@ -71,7 +71,7 @@ def main():
 
                 brick.screen.print("Wandering...")
 
-                wander.wander(left, right)
+                #wander.wander(left, right)
 
                 brick.screen.print("Wander step done")
 
