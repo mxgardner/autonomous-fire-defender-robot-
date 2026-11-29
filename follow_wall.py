@@ -3,7 +3,7 @@
 # Paul's section
 
 from pybricks.hubs import EV3Brick
-from pybricks.ev3devices import UltrasonicSensor, TouchSensor
+from pybricks.ev3devices import UltrasonicSensor
 from pybricks.parameters import Port
 from pybricks.tools import wait
 
@@ -13,7 +13,6 @@ brick = EV3Brick()
 
 # Sensors
 ultrasonic = UltrasonicSensor(Port.S2)
-touch_sensor = TouchSensor(Port.S1)
 
 # Wall configuration (mm)
 WALL_DETECTION_DISTANCE = 200
@@ -25,7 +24,6 @@ STEP_DISTANCE = 50
 BACKOFF_DISTANCE = 50
 
 # Turning configuration (degrees)
-TURN_ANGLE = 40
 CORRECTION_ANGLE = 15
 SCAN_ANGLE = 45
 
@@ -48,7 +46,6 @@ def detect_wall():
 
     return (
         following_wall
-        or touch_sensor.pressed()
         or ultrasonic.distance() <= WALL_DETECTION_DISTANCE
     )
 
@@ -99,24 +96,6 @@ def follow_wall(left, right):
     brick.screen.clear()
     brick.screen.print("Following left wall")
     brick.screen.print("Front:", distance)
-    brick.screen.print("Touch:", touch_sensor.pressed())
-
-    # --------------------------------------
-    # Left-side physical contact
-    # --------------------------------------
-
-    if touch_sensor.pressed():
-
-        brick.screen.print("Left contact")
-        brick.screen.print("Turning right")
-
-        # Move away from the left wall
-        drive.turn(left, right, -TURN_ANGLE)
-
-        clear_steps = 0
-        forward_steps = 0
-
-        return
 
     # --------------------------------------
     # Wall directly ahead
@@ -192,10 +171,7 @@ def follow_wall(left, right):
     # Continue moving along the wall
     # --------------------------------------
 
-    if (
-        not touch_sensor.pressed()
-        and ultrasonic.distance() > WALL_DETECTION_DISTANCE
-    ):
+    if ultrasonic.distance() > WALL_DETECTION_DISTANCE:
 
         brick.screen.print("Moving forward")
 
