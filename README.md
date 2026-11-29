@@ -7,7 +7,7 @@ robot programmed using Python and Pybricks MicroPython.
 
 The robot navigates its environment through wandering and
 wall following, detects a simulated fire target, sounds an
-audible alarm, and activates a motor-powered fan to attempt
+audible alarm, and activates a motor-powered fan to attempt.
 to extinguish a candle.
 
 ## Project Objectives
