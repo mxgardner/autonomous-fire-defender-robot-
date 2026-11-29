@@ -11,7 +11,7 @@ brick = EV3Brick()
 color_sensor = ColorSensor(Port.S3)
 fan_motor = Motor(Port.A)
 
-FAN_SPEED = 100000000
+FAN_POWER = 200
 FAN_DURATION = 5000
 FLAME_THRESHOLD = 10
 
