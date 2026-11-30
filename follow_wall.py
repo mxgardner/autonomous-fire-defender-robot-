@@ -55,23 +55,20 @@ def detect_wall():
 # ==========================================
 
 def check_left_wall(left, right):
-    """Look left, measure distance, and restore heading."""
+    """Look left, measure distance, and return to heading."""
 
     brick.screen.print("Checking left wall")
 
-    original_heading = drive.gyro.angle()
-
-    # Turn toward the left wall
+    # Turn toward the left wall using motor encoders
     drive.turn(left, right, SCAN_ANGLE)
 
     wait(100)
 
+    # Measure distance to the wall
     distance = ultrasonic.distance()
 
-    # Restore the original heading
-    restore_angle = drive.gyro.angle() - original_heading
-
-    drive.turn(left, right, restore_angle)
+    # Turn back using motor encoders
+    drive.turn(left, right, -SCAN_ANGLE)
 
     brick.screen.print("Left scan:", distance)
 
