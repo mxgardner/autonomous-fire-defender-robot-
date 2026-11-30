@@ -32,8 +32,8 @@ SCAN_INTERVAL = 2
 HALLWAY_STEPS = 2
 
 # Wandering configuration
-MIN_FOLLOW_STEPS = 8
-MAX_FOLLOW_STEPS = 15
+MIN_FOLLOW_STEPS = 20
+MAX_FOLLOW_STEPS = 25
 WANDER_STEPS = 4
 
 # Wall tracking state

@@ -9,9 +9,9 @@ import drive
 brick = EV3Brick()
 
 color_sensor = ColorSensor(Port.S4)
-fan_motor = Motor(Port.A)
+fan_motor = Motor(Port.D)
 
-FAN_POWER = 200
+FAN_POWER = 500
 FAN_DURATION = 5000
 FLAME_THRESHOLD = 20
 
@@ -37,7 +37,7 @@ def alarm():
 
     print("FIRE DETECTED!")
 
-    brick.speaker.beep()
+
 
 
 # ==========================================
@@ -48,6 +48,7 @@ def extinguish(left, right):
     """Activate the fan at maximum power."""
 
     try:
+        brick.speaker.beep()
         fan_motor.dc(FAN_POWER)
         print("Fan ON")
 
