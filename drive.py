@@ -1,16 +1,12 @@
 #!/usr/bin/env pybricks-micropython
 
 from math import pi
-from pybricks.ev3devices import GyroSensor
-from pybricks.parameters import Port
 from pybricks.tools import wait, StopWatch
-import config as cfg
-
 from pybricks.hubs import EV3Brick
 
-brick = EV3Brick()
+import config as cfg
 
-gyro = GyroSensor(Port.S3)
+brick = EV3Brick()
 
 
 # ==========================================
@@ -18,13 +14,12 @@ gyro = GyroSensor(Port.S3)
 # ==========================================
 
 def straight(left, right, distance):
-    """Drive straight for a specified distance in mm."""
+    """Drive straight using motor encoder feedback."""
 
     target = distance * 360 / (pi * cfg.WHEEL_DIAMETER)
 
     left_start = left.angle()
     right_start = right.angle()
-    target_heading = gyro.angle()
 
     kp = 0.8
     speed = cfg.SPEED
@@ -34,15 +29,17 @@ def straight(left, right, distance):
 
     try:
         while True:
-            # Measure distance traveled
+
+            # Measure each wheel's rotation
             left_moved = left.angle() - left_start
             right_moved = right.angle() - right_start
+
             traveled = (left_moved + right_moved) / 2
 
             remaining = target - traveled
 
-            # Calculate heading error
-            error = gyro.angle() - target_heading
+            # Calculate error between the two wheels
+            error = left_moved - right_moved
 
             # Stop when destination is reached
             if abs(remaining) <= 2:
@@ -110,77 +107,30 @@ def move_wheels(left, right, left_angle, right_angle):
     wait(100)
 
 
-
 # ==========================================
-# GYRO-BASED TURNING
+# ENCODER-BASED TURNING
 # ==========================================
 
 def turn(left, right, angle):
-    """Turn the robot using gyro feedback."""
+    """Turn the robot using motor encoders."""
 
-    target = gyro.angle() - angle
-
-    kp = 2.0
-    tolerance = 5
-    max_speed = cfg.SPEED
-    min_speed = min(50, max_speed)
-
-    timer = StopWatch()
-    display_timer = StopWatch()
-
-    estimated_wheel_angle = (
-        cfg.AXLE_TRACK * abs(angle) / cfg.WHEEL_DIAMETER
+    # Convert robot turning angle to wheel rotation
+    wheel_angle = (
+        cfg.AXLE_TRACK * angle / cfg.WHEEL_DIAMETER
     )
 
-    timeout = (
-        5000 + 9000 * estimated_wheel_angle / max_speed
+    brick.screen.clear()
+    brick.screen.print("Turning...")
+    brick.screen.print("Angle:", angle)
+    brick.screen.print("Wheel:", wheel_angle)
+
+    # Rotate wheels in opposite directions
+    move_wheels(
+        left,
+        right,
+        -wheel_angle,
+        wheel_angle
     )
-
-    try:
-        while True:
-
-            current = gyro.angle()
-            error = target - current
-
-            # Update robot screen every 250 ms
-            if display_timer.time() >= 250:
-                brick.screen.clear()
-                brick.screen.print("Turning...")
-                brick.screen.print("Angle:", angle)
-                brick.screen.print("Target:", target)
-                brick.screen.print("Current:", current)
-                brick.screen.print("Error:", error)
-
-                display_timer.reset()
-
-            # Stop when sufficiently close to target
-            if abs(error) <= tolerance:
-                break
-
-            # Calculate turning speed
-            speed = kp * abs(error)
-
-            speed = max(min_speed, min(max_speed, speed))
-
-            # Determine turning direction
-            if error < 0:
-                left.run(-speed)
-                right.run(speed)
-            else:
-                left.run(speed)
-                right.run(-speed)
-
-            # Prevent infinite turning
-            if timer.time() > timeout:
-                raise RuntimeError("Gyro turn timed out")
-
-            wait(20)
-
-    finally:
-        left.hold()
-        right.hold()
-
-    wait(100)
 
 
 # ==========================================
