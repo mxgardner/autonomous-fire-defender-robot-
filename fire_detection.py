@@ -8,12 +8,12 @@ import drive
 
 brick = EV3Brick()
 
-color_sensor = ColorSensor(Port.S3)
-fan_motor = Motor(Port.A)
+color_sensor = ColorSensor(Port.S4)
+fan_motor = Motor(Port.S1)
 
 FAN_POWER = 200
 FAN_DURATION = 5000
-FLAME_THRESHOLD = 10
+FLAME_THRESHOLD = 100
 
 
 # ==========================================

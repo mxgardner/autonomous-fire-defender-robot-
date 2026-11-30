@@ -10,7 +10,7 @@ from pybricks.hubs import EV3Brick
 
 brick = EV3Brick()
 
-gyro = GyroSensor(Port.S4)
+gyro = GyroSensor(Port.S3)
 
 
 # ==========================================
