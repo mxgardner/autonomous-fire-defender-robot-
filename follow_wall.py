@@ -17,25 +17,23 @@ ultrasonic = UltrasonicSensor(Port.S2)
 # Wall configuration (mm)
 WALL_DETECTION_DISTANCE = 200
 TARGET_WALL_DISTANCE = 150
-WALL_TOLERANCE = 30
+WALL_TOLERANCE = 50
 MAX_WALL_DISTANCE = 350
 
 # Movement configuration (mm)
-STEP_DISTANCE = 50
+STEP_DISTANCE = 100
 BACKOFF_DISTANCE = 50
 HALLWAY_STEP_DISTANCE = 100
 
 # Turning configuration (degrees)
-CORRECTION_ANGLE = 15
-SCAN_ANGLE = 90
+CORRECTION_ANGLE = 8
+SCAN_ANGLE = 45
 
-# Wall checking configuration
-SCAN_INTERVAL = 1
-MAX_CLEAR_STEPS = 2
+# Check the right wall every 3 forward steps
+SCAN_INTERVAL = 3
 
 # Wall tracking state
 following_wall = False
-clear_steps = 0
 forward_steps = 0
 
 
@@ -44,7 +42,7 @@ forward_steps = 0
 # ==========================================
 
 def detect_wall():
-    """Detect a wall or continue tracking an existing wall."""
+    """Detect a wall or continue following one."""
 
     return (
         following_wall
@@ -57,24 +55,31 @@ def detect_wall():
 # ==========================================
 
 def check_right_wall(left, right):
-    """Look right, measure distance, and restore heading."""
+    """Scan the right wall and return to heading."""
 
     brick.screen.print("Checking right wall")
 
-    # Turn right
     drive.turn(left, right, -SCAN_ANGLE)
+
+    wait(150)
+
+    first_reading = ultrasonic.distance()
 
     wait(100)
 
-    # Measure distance to right wall
-    distance = ultrasonic.distance()
+    second_reading = ultrasonic.distance()
 
-    # Return to original heading
+    # Use the closer reading to reduce false openings
+    distance = min(first_reading, second_reading)
+
     drive.turn(left, right, SCAN_ANGLE)
 
-    brick.screen.print("Right scan:", distance)
+    # Convert diagonal distance to side distance
+    wall_distance = distance * 0.7071
 
-    return distance
+    brick.screen.print("Right:", wall_distance)
+
+    return wall_distance
 
 
 # ==========================================
@@ -82,52 +87,35 @@ def check_right_wall(left, right):
 # ==========================================
 
 def enter_hallway(left, right):
-    """Turn right into an opening and check for a new wall."""
+    """Turn right into a detected opening."""
 
-    global clear_steps
     global forward_steps
 
     brick.screen.clear()
-    brick.screen.print("Opening detected")
-    brick.screen.print("Entering hallway")
+    brick.screen.print("Possible hallway")
 
     # Turn right into the opening
     drive.turn(left, right, -90)
 
-    wait(100)
+    wait(150)
 
-    # Check that the hallway is clear
+    # Confirm that the opening is clear
     if ultrasonic.distance() > WALL_DETECTION_DISTANCE:
 
-        # Move into the hallway
+        brick.screen.print("Entering hallway")
+
         drive.straight(left, right, HALLWAY_STEP_DISTANCE)
 
-        # Check for a new right wall
-        right_distance = check_right_wall(left, right)
-
-        if right_distance <= MAX_WALL_DISTANCE:
-
-            brick.screen.print("New wall found")
-
-            clear_steps = 0
-            forward_steps = 0
-
-        else:
-
-            brick.screen.print("Open space")
-            brick.screen.print("Returning to wander")
-
-            reset_tracking()
+        # Continue following the right wall
+        forward_steps = 0
 
     else:
 
-        # Opening is blocked
-        brick.screen.print("Hallway blocked")
+        brick.screen.print("Opening blocked")
 
-        # Return to original heading
+        # Restore original heading
         drive.turn(left, right, 90)
 
-        clear_steps = 0
         forward_steps = 0
 
 
@@ -136,10 +124,9 @@ def enter_hallway(left, right):
 # ==========================================
 
 def follow_wall(left, right):
-    """Follow the right wall and enter detected openings."""
+    """Smoothly follow the right wall."""
 
     global following_wall
-    global clear_steps
     global forward_steps
 
     following_wall = True
@@ -149,6 +136,7 @@ def follow_wall(left, right):
     brick.screen.clear()
     brick.screen.print("Following right wall")
     brick.screen.print("Front:", distance)
+    brick.screen.print("Steps:", forward_steps)
 
     # --------------------------------------
     # Wall directly ahead
@@ -158,73 +146,53 @@ def follow_wall(left, right):
 
         brick.screen.print("Wall ahead")
 
-        # Back away if extremely close
         if distance < 100:
-
             drive.straight(left, right, -BACKOFF_DISTANCE)
 
-        # Turn left to keep wall on the right
+        # Turn left to keep the wall on the right
         drive.turn(left, right, 90)
 
-        clear_steps = 0
         forward_steps = 0
 
         return
 
     # --------------------------------------
-    # Check the right wall
+    # Periodically check the right wall
     # --------------------------------------
 
     if forward_steps >= SCAN_INTERVAL:
 
         forward_steps = 0
 
-        right_distance = check_right_wall(left, right)
+        wall_distance = check_right_wall(left, right)
 
-        # ----------------------------------
-        # Detect a possible hallway opening
-        # ----------------------------------
+        # Opening detected
+        if wall_distance > MAX_WALL_DISTANCE:
 
-        if right_distance > MAX_WALL_DISTANCE:
+            enter_hallway(left, right)
 
-            clear_steps += 1
+            return
 
-            brick.screen.print("Possible opening")
-            brick.screen.print("Checks:", clear_steps)
+        # Too close to the right wall
+        elif wall_distance < TARGET_WALL_DISTANCE - WALL_TOLERANCE:
 
-            # Confirm that the wall is gone
-            if clear_steps >= MAX_CLEAR_STEPS:
+            brick.screen.print("Adjusting left")
 
-                enter_hallway(left, right)
+            drive.turn(left, right, CORRECTION_ANGLE)
 
-                return
+        # Too far from the right wall
+        elif wall_distance > TARGET_WALL_DISTANCE + WALL_TOLERANCE:
+
+            brick.screen.print("Adjusting right")
+
+            drive.turn(left, right, -CORRECTION_ANGLE)
 
         else:
 
-            clear_steps = 0
-
-            # Scanning at 90 degrees gives
-            # the approximate side distance
-            wall_distance = right_distance
-
-            # Too close to the right wall
-            if wall_distance < TARGET_WALL_DISTANCE - WALL_TOLERANCE:
-
-                brick.screen.print("Too close")
-
-                # Turn left away from wall
-                drive.turn(left, right, CORRECTION_ANGLE)
-
-            # Too far from the right wall
-            elif wall_distance > TARGET_WALL_DISTANCE + WALL_TOLERANCE:
-
-                brick.screen.print("Too far")
-
-                # Turn right toward wall
-                drive.turn(left, right, -CORRECTION_ANGLE)
+            brick.screen.print("Good distance")
 
     # --------------------------------------
-    # Continue moving along the wall
+    # Continue moving forward
     # --------------------------------------
 
     if ultrasonic.distance() > WALL_DETECTION_DISTANCE:
@@ -244,9 +212,7 @@ def reset_tracking():
     """Clear wall tracking and return to wandering."""
 
     global following_wall
-    global clear_steps
     global forward_steps
 
     following_wall = False
-    clear_steps = 0
     forward_steps = 0
