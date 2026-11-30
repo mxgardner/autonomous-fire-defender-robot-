@@ -2,6 +2,7 @@
 
 # Paul's section
 
+from random import randint
 from pybricks.hubs import EV3Brick
 from pybricks.ev3devices import UltrasonicSensor
 from pybricks.parameters import Port
@@ -27,8 +28,13 @@ STEP_DISTANCE = 75
 CORRECTION_ANGLE = 5
 SCAN_INTERVAL = 2
 
-# Number of forward steps after entering a hallway
+# Hallway configuration
 HALLWAY_STEPS = 2
+
+# Wandering configuration
+MIN_FOLLOW_STEPS = 8
+MAX_FOLLOW_STEPS = 15
+WANDER_STEPS = 4
 
 # Wall tracking state
 following_wall = False
@@ -36,18 +42,36 @@ forward_steps = 0
 entry_steps = 0
 just_entered = False
 
+# Behavior tracking
+total_follow_steps = 0
+follow_limit = 0
+wander_remaining = 0
+
 
 # ==========================================
 # WALL DETECTION
 # ==========================================
 
 def detect_wall():
-    """Detect a wall or continue following one."""
+    """Detect walls while allowing occasional wandering."""
 
-    return (
-        following_wall
-        or ultrasonic.distance() <= WALL_DETECTION_DISTANCE
-    )
+    global wander_remaining
+
+    distance = ultrasonic.distance()
+
+    # Obstacles always take priority
+    if distance <= WALL_DETECTION_DISTANCE:
+
+        wander_remaining = 0
+        return True
+
+    # Allow wandering when the path is clear
+    if wander_remaining > 0:
+
+        wander_remaining -= 1
+        return False
+
+    return following_wall
 
 
 # ==========================================
@@ -58,20 +82,42 @@ def move_forward(left, right):
     """Move forward while maintaining front clearance."""
 
     global forward_steps
+    global total_follow_steps
 
     distance = ultrasonic.distance()
 
     if distance <= FRONT_BLOCKED_DISTANCE:
         return False
 
-    # Shorten movement when approaching a wall
-    step = min(STEP_DISTANCE, distance - FRONT_CLEARANCE)
+    step = min(
+        STEP_DISTANCE,
+        distance - FRONT_CLEARANCE
+    )
 
     drive.straight(left, right, step)
 
     forward_steps += 1
+    total_follow_steps += 1
 
     return True
+
+
+# ==========================================
+# RETURN TO WANDERING
+# ==========================================
+
+def start_wandering():
+    """Temporarily switch back to wandering."""
+
+    global wander_remaining
+
+    reset_tracking()
+
+    wander_remaining = WANDER_STEPS
+
+    brick.screen.clear()
+    brick.screen.print("Exploring room")
+    brick.screen.print("Wandering")
 
 
 # ==========================================
@@ -79,26 +125,35 @@ def move_forward(left, right):
 # ==========================================
 
 def follow_wall(left, right):
-    """Follow the right wall through the maze."""
+    """Follow the right wall and explore openings."""
 
     global following_wall
     global forward_steps
     global entry_steps
     global just_entered
+    global total_follow_steps
+    global follow_limit
 
-    # Begin a new wall-following session
+    # Start a new wall-following session
     if not following_wall:
 
         following_wall = True
-
-        # Check the right side immediately
         forward_steps = SCAN_INTERVAL
+        total_follow_steps = 0
+
+        # Randomize wall-following duration
+        follow_limit = randint(
+            MIN_FOLLOW_STEPS,
+            MAX_FOLLOW_STEPS
+        )
 
     front_distance = ultrasonic.distance()
 
     brick.screen.clear()
     brick.screen.print("Following right")
     brick.screen.print("Front:", front_distance)
+    brick.screen.print("Steps:", total_follow_steps)
+    brick.screen.print("Limit:", follow_limit)
 
     # --------------------------------------
     # Continue entering a hallway
@@ -120,7 +175,22 @@ def follow_wall(left, right):
             entry_steps = 0
 
     # --------------------------------------
-    # Move straight without unnecessary scans
+    # Occasionally return to wandering
+    # --------------------------------------
+
+    if (
+        total_follow_steps >= follow_limit
+        and front_distance > WALL_DETECTION_DISTANCE
+        and forward_steps < SCAN_INTERVAL
+        and not just_entered
+    ):
+
+        start_wandering()
+
+        return
+
+    # --------------------------------------
+    # Move straight without scanning
     # --------------------------------------
 
     if (
@@ -162,29 +232,22 @@ def follow_wall(left, right):
 
     if right_distance > OPENING_DISTANCE:
 
-        # If we just entered a hallway and
-        # there is still no nearby wall,
-        # return to wandering in open space.
+        # Return to wandering in open space
         if (
             just_entered
-            and front_distance > FRONT_BLOCKED_DISTANCE
+            and front_distance > WALL_DETECTION_DISTANCE
         ):
 
             drive.turn(left, right, 90)
 
-            brick.screen.print("Open space")
-            brick.screen.print("Wandering")
-
-            reset_tracking()
+            start_wandering()
 
             return
 
         brick.screen.print("Right opening")
-        brick.screen.print("Turning into hallway")
+        brick.screen.print("Entering hallway")
 
-        # Already facing right from the scan.
-        # No additional turning is necessary.
-
+        # Already facing the opening
         entry_steps = HALLWAY_STEPS
         just_entered = True
 
@@ -224,14 +287,12 @@ def follow_wall(left, right):
 
         brick.screen.print("Too close")
 
-        # Steer slightly left
         drive.turn(left, right, CORRECTION_ANGLE)
 
     elif right_distance > TARGET_WALL_DISTANCE + WALL_TOLERANCE:
 
         brick.screen.print("Too far")
 
-        # Steer slightly right
         drive.turn(left, right, -CORRECTION_ANGLE)
 
     else:
@@ -250,14 +311,21 @@ def follow_wall(left, right):
 # ==========================================
 
 def reset_tracking():
-    """Return to wandering."""
+    """Reset all wall-following behavior."""
 
     global following_wall
     global forward_steps
     global entry_steps
     global just_entered
+    global total_follow_steps
+    global follow_limit
+    global wander_remaining
 
     following_wall = False
     forward_steps = 0
     entry_steps = 0
     just_entered = False
+
+    total_follow_steps = 0
+    follow_limit = 0
+    wander_remaining = 0
